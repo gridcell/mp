@@ -3,7 +3,7 @@
 [![CI](https://github.com/gridcell/mp/actions/workflows/ci.yml/badge.svg)](https://github.com/gridcell/mp/actions/workflows/ci.yml)
 
 `mp` previews Markdown files in the terminal. It draws headings, tables, lists
-and highlighted code, so that a file looks like the rendered web page.
+and highlighted code, so that a file is easier to read!
 
 <img src="doc/src/img/preview.png" width="680" alt="The output of mp for a file with a table, a code block and a task list">
 
