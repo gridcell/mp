@@ -1,0 +1,62 @@
+[package]
+name = "mp"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Render Markdown in the terminal, styled like a web page"
+license = "MIT"
+authors = ["Dustin Sampson"]
+repository = "https://github.com/gridcell/mp"
+homepage = "https://gridcell.github.io/mp/"
+documentation = "https://gridcell.github.io/mp/"
+readme = "README.md"
+keywords = ["markdown", "terminal", "cli", "preview", "pager"]
+categories = ["command-line-utilities", "text-processing"]
+exclude = ["/.github", "/doc/src", "/doc/book.toml", "/scripts"]
+
+[dependencies]
+pulldown-cmark = { version = "0.13.6", default-features = false }
+syntect = { version = "5.3.0", default-features = false, features = ["default-syntaxes", "default-themes", "regex-fancy", "parsing"] }
+terminal_size = "0.4.4"
+unicode-width = "0.2.3"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# Linux packages. The release workflow builds them with cargo-deb and
+# cargo-generate-rpm from a static (musl) binary, so they need no libraries.
+
+[package.metadata.deb]
+maintainer = "Dustin Sampson <gridcell@users.noreply.github.com>"
+copyright = "2026, Dustin Sampson"
+section = "text"
+priority = "optional"
+extended-description = """\
+mp reads Markdown files and writes them to the terminal styled like a web \
+page: headings are coloured blocks, tables have borders and wrap to fit, and \
+fenced code blocks are syntax highlighted. mp works as a filter. When its \
+output is not a terminal, it writes plain text."""
+assets = [
+    ["target/release/mp", "usr/bin/", "755"],
+    ["doc/mp.1", "usr/share/man/man1/", "644"],
+    ["completions/mp.bash", "usr/share/bash-completion/completions/mp", "644"],
+    ["completions/_mp", "usr/share/zsh/vendor-completions/", "644"],
+    ["completions/mp.fish", "usr/share/fish/vendor_completions.d/", "644"],
+    ["README.md", "usr/share/doc/mp/", "644"],
+    ["CHANGELOG.md", "usr/share/doc/mp/", "644"],
+]
+
+[package.metadata.generate-rpm]
+auto-req = "disabled"
+assets = [
+    { source = "target/release/mp", dest = "/usr/bin/mp", mode = "755" },
+    { source = "doc/mp.1", dest = "/usr/share/man/man1/mp.1", mode = "644", doc = true },
+    { source = "completions/mp.bash", dest = "/usr/share/bash-completion/completions/mp", mode = "644" },
+    { source = "completions/_mp", dest = "/usr/share/zsh/site-functions/_mp", mode = "644" },
+    { source = "completions/mp.fish", dest = "/usr/share/fish/vendor_completions.d/mp.fish", mode = "644" },
+    { source = "README.md", dest = "/usr/share/doc/mp/README.md", mode = "644", doc = true },
+    { source = "CHANGELOG.md", dest = "/usr/share/doc/mp/CHANGELOG.md", mode = "644", doc = true },
+    { source = "LICENSE", dest = "/usr/share/licenses/mp/LICENSE", mode = "644", doc = true },
+]

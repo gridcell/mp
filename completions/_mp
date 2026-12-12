@@ -1,0 +1,11 @@
+#compdef mp
+
+_arguments -s -S \
+    '(-w --width)'{-w+,--width=}'[wrap output at COLS columns]:columns: ' \
+    '(-p --pager --no-pager)'{-p,--pager}'[send output through a pager]' \
+    '(-p --pager --no-pager)--no-pager[do not use a pager]' \
+    '(-c --color --colour)'{-c-,--color=-,--colour=-}'[colorize output]::when:(auto always never)' \
+    '(-t --theme)'{-t+,--theme=}'[colour theme]:theme:(dark light)' \
+    '(- *)'{-h,--help}'[display help and exit]' \
+    '(- *)'{-V,--version}'[output version information and exit]' \
+    '*:Markdown file:_files -g "*.(md|markdown|mdown|mkd|mkdn|mdx)(-.)"'

@@ -1,0 +1,11 @@
+# The documentation site. Build it with "make docs". The output is in doc/book.
+
+[book]
+title = "mp"
+description = "Render Markdown in the terminal, styled like a web page"
+authors = ["Dustin Sampson"]
+language = "en"
+
+[output.html]
+git-repository-url = "https://github.com/gridcell/mp"
+site-url = "/mp/"

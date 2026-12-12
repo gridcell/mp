@@ -1,0 +1,155 @@
+name: Release
+
+# Builds the packages for Linux and macOS.
+#
+# - A push of a tag such as v0.1.0 builds the packages and publishes them as
+#   a GitHub release. The tag must match the version in Cargo.toml.
+# - A manual run (workflow_dispatch) only builds. The packages are then
+#   artifacts of the workflow run.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_DEB_VERSION: 3.8.0
+  CARGO_GENERATE_RPM_VERSION: 0.21.1
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The Linux binaries are static (musl), so they run on any
+          # distribution. "native" is true if the runner can run the binary.
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            native: true
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+            native: true
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            native: true
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            native: false
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
+            exit 1
+          fi
+          if ! grep -q "\"mp $version\"" doc/mp.1; then
+            echo "::error::doc/mp.1 does not have version $version in its .TH line"
+            exit 1
+          fi
+
+      - name: Install the Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --target "$TARGET"
+          rustup default stable
+
+      - name: Build
+        run: make TARGET="$TARGET"
+
+      - name: Run the binary
+        if: matrix.native
+        run: |
+          "target/$TARGET/release/mp" --version
+          "target/$TARGET/release/mp" examples/demo.md
+
+      - name: Make the tarball
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COPYFILE_DISABLE: "1" # macOS tar: no ._ files in the archive
+        run: |
+          name="mp-$VERSION-$TARGET"
+          mkdir -p "dist/$name/completions"
+          cp "target/$TARGET/release/mp" doc/mp.1 README.md CHANGELOG.md LICENSE "dist/$name/"
+          cp completions/mp.bash completions/_mp completions/mp.fish "dist/$name/completions/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          rm -r "dist/$name"
+
+      - name: Make the .deb and .rpm packages
+        if: runner.os == 'Linux'
+        run: |
+          cargo install --locked \
+            "cargo-deb@$CARGO_DEB_VERSION" \
+            "cargo-generate-rpm@$CARGO_GENERATE_RPM_VERSION"
+          cargo deb --locked --no-build --target "$TARGET" --output dist/
+          cargo generate-rpm --target "$TARGET" --output dist/
+
+      - name: Check the .deb package
+        if: runner.os == 'Linux'
+        run: |
+          dpkg-deb --contents dist/*.deb
+          dpkg-deb --contents dist/*.deb | grep -q 'usr/share/man/man1/mp.1.gz$'
+          sudo apt-get install -y ./dist/*.deb
+          mp --version
+          sudo apt-get remove -y mp
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mp-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the attestation
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write the checksums
+        working-directory: dist
+        run: |
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Attest the build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: dist/SHA256SUMS
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-*) prerelease=--prerelease ;;
+            *) prerelease= ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "mp ${GITHUB_REF_NAME#v}" \
+            --generate-notes \
+            --verify-tag \
+            $prerelease

@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install the Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+
+      - name: Install mandoc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mandoc
+
+      - name: Check the format and run clippy
+        run: make lint
+
+      - name: Check the man page
+        run: make lint-man
+
+      - name: Check the shell scripts
+        run: shellcheck scripts/*.sh completions/mp.bash
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install the Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Run the tests
+        run: make test
+
+      - name: Build the release binary
+        run: make
+
+      - name: Check a staged install
+        run: |
+          stage="$RUNNER_TEMP/stage"
+          make install DESTDIR="$stage" prefix=/usr
+          "$stage/usr/bin/mp" --version
+          "$stage/usr/bin/mp" examples/demo.md
+          test -f "$stage/usr/share/man/man1/mp.1"
+          test -f "$stage/usr/share/bash-completion/completions/mp"
+          test -f "$stage/usr/share/zsh/site-functions/_mp"
+          test -f "$stage/usr/share/fish/vendor_completions.d/mp.fish"
+          make uninstall DESTDIR="$stage" prefix=/usr
+          test ! -e "$stage/usr/bin/mp"
+
+  msrv:
+    name: Minimum Rust version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build with the rust-version from Cargo.toml
+        run: |
+          msrv=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+          rustup toolchain install "$msrv" --profile minimal
+          cargo "+$msrv" check --locked --all-targets

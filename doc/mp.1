@@ -1,0 +1,221 @@
+.\" Man page for mp. Check it with: mandoc -T lint doc/mp.1
+.\" Keep the version in .TH the same as the version in Cargo.toml.
+.TH MP 1 2026-12-12 "mp 0.1.0" "User Commands"
+.SH NAME
+mp \- render Markdown in the terminal
+.SH SYNOPSIS
+.B mp
+[\fIOPTION\fR]... [\fIFILE\fR]...
+.SH DESCRIPTION
+.B mp
+reads Markdown from each
+.I FILE
+and writes it to standard output as formatted terminal text, styled to look
+like a rendered web page.
+Headings are drawn as blocks that get smaller with each level, tables are
+drawn with borders and wrapped to fit, and fenced code blocks are syntax
+highlighted.
+.PP
+With no
+.IR FILE ,
+or when
+.I FILE
+is
+.BR \- ,
+.B mp
+reads standard input.
+.PP
+.B mp
+supports CommonMark with the GitHub extensions: tables, task lists,
+strikethrough, footnotes, autolinks and alerts (\fB> [!NOTE]\fR).
+It also supports definition lists.
+It does not show YAML or TOML front matter.
+.PP
+When standard output is not a terminal,
+.B mp
+writes plain text without colour, so its output is safe to pipe or redirect.
+.SH OPTIONS
+An argument that is mandatory for a long option is also mandatory for the
+short option.
+Short options can be grouped, for example
+.BR \-pw80 .
+The argument
+.B \-\-
+ends the options.
+.TP
+\fB\-w\fR, \fB\-\-width\fR=\fICOLS\fR
+Wrap output at
+.I COLS
+columns.
+The default is the terminal width.
+When standard output is not a terminal, the default is
+.B COLUMNS
+or 80.
+.TP
+\fB\-p\fR, \fB\-\-pager\fR
+Send output through a pager.
+This option has an effect only when standard output is a terminal.
+.TP
+\fB\-\-no\-pager\fR
+Do not use a pager.
+This option overrides an earlier
+.BR \-p ,
+for example one in a shell alias.
+.TP
+\fB\-c\fR, \fB\-\-color\fR[=\fIWHEN\fR]
+Colorize output.
+.I WHEN
+is
+.B auto
+(the default),
+.B always
+or
+.BR never .
+With
+.BR auto ,
+.B mp
+uses colour only when standard output is a terminal.
+Without
+.IR WHEN ,
+the option means
+.BR always .
+.I WHEN
+must be attached to the option:
+.B \-\-color=never
+or
+.BR \-cnever .
+.B \-\-colour
+is accepted as another spelling.
+.TP
+\fB\-t\fR, \fB\-\-theme\fR=\fITHEME\fR
+Use the
+.B dark
+(default) or
+.B light
+colour theme.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Display help and exit.
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Output version information and exit.
+.SH ENVIRONMENT
+.TP
+.B NO_COLOR
+If set and not empty, disables colour unless
+.B \-\-color=always
+is given.
+.TP
+.B TERM
+If set to
+.BR dumb ,
+disables colour unless
+.B \-\-color=always
+is given.
+.TP
+.B MP_THEME
+Default theme:
+.B dark
+or
+.BR light .
+.TP
+.B COLORFGBG
+Some terminals set this variable to their foreground and background colours.
+.B mp
+uses it to select the light theme on a light background when no theme is
+given.
+.TP
+.BR MP_PAGER ", " PAGER
+Pager command for
+.BR \-p ,
+run with
+.BR sh (1).
+.B MP_PAGER
+is used in preference to
+.BR PAGER .
+The default is
+.BR less (1).
+.TP
+.B LESS
+If not set,
+.B mp
+sets it to
+.B FRX
+for the pager, so that
+.BR less (1)
+shows colour and exits if the output fits on one screen.
+.TP
+.B COLUMNS
+Width to use when standard output is not a terminal and
+.B \-w
+is not given.
+.TP
+.B COLORTERM
+If set to
+.B truecolor
+or
+.BR 24bit ,
+syntax highlighting uses 24-bit colour.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+A file could not be read, or output failed.
+.B mp
+still renders the other files.
+.TP
+.B 2
+Usage error.
+.SH EXAMPLES
+Show a file:
+.PP
+.RS
+.EX
+mp README.md
+.EE
+.RE
+.PP
+Show several files in a pager:
+.PP
+.RS
+.EX
+mp \-p docs/*.md
+.EE
+.RE
+.PP
+Render from standard input:
+.PP
+.RS
+.EX
+curl \-s https://example.com/README.md | mp
+.EE
+.RE
+.PP
+Write plain text, wrapped at 60 columns:
+.PP
+.RS
+.EX
+mp \-w 60 notes.md > notes.txt
+.EE
+.RE
+.PP
+Keep colour when you pipe to your own pager:
+.PP
+.RS
+.EX
+mp \-\-color=always README.md | less \-R
+.EE
+.RE
+.SH BUGS
+.B mp
+does not draw images.
+It shows the alternative text of an image, with a link to the image file.
+.PP
+Report bugs at <https://github.com/gridcell/mp/issues>.
+.SH SEE ALSO
+.BR less (1),
+.BR pandoc (1)
+.PP
+Full documentation: <https://gridcell.github.io/mp/>
